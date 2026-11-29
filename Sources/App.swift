@@ -138,9 +138,11 @@ struct StatusMenu: View {
         Button("Next Wallpaper") { store.nextWallpaper() }
             .keyboardShortcut("n")
         Toggle("Sound", isOn: $store.settings.soundOn)
-        Menu("Black and White") {
-            Toggle("Desktop Wallpaper", isOn: $store.settings.desktopBlackAndWhite)
-            Toggle("Lock Screen", isOn: $store.settings.lockScreenBlackAndWhite)
+        Menu("Color") {
+            ColorPresetPicker(title: "Desktop Wallpaper", amount: $store.settings.desktopColor)
+            ColorPresetPicker(title: "Lock Screen", amount: $store.settings.lockScreenColor)
+            Divider()
+            OpenPageButton(title: "Fine-Tune in Settings…", page: .settings)
         }
         Menu("Quick Switch") {
             ForEach(quickPicks) { wp in
@@ -155,5 +157,21 @@ struct StatusMenu: View {
         Divider()
         Button("Quit Livewall") { NSApp.terminate(nil) }
             .keyboardShortcut("q")
+    }
+}
+
+/// Quick color amounts for the menu bar menu (sliders don't fit in a menu; Settings has those).
+struct ColorPresetPicker: View {
+    let title: String
+    @Binding var amount: Double
+
+    private let presets: [(Int, String)] = [(0, "Black and White"), (25, "25%"), (50, "50%"), (75, "75%"),
+                                            (100, "Normal"), (125, "Vivid"), (150, "Extra Vivid")]
+
+    var body: some View {
+        Picker(title, selection: Binding(get: { MediaTools.colorPercent(amount) },
+                                         set: { amount = Double($0) / 100 })) {
+            ForEach(presets, id: \.0) { Text($0.1).tag($0.0) }
+        }
     }
 }

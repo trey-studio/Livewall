@@ -148,8 +148,8 @@ final class WallpaperManager {
             restoreOriginal(for: screen)
             return
         }
-        let blackAndWhite = store.settings.lockScreenBlackAndWhite
-        let signature = "\(wp.id.uuidString)@\(time)\(blackAndWhite ? "-bw" : "")"
+        let color = store.settings.lockScreenColor
+        let signature = "\(wp.id.uuidString)@\(time)-c\(MediaTools.colorPercent(color))"
         guard matched[key] != signature else { return }
         matched[key] = signature
 
@@ -162,7 +162,7 @@ final class WallpaperManager {
         let scale = screen.backingScaleFactor
         Task { @MainActor in
             guard let url = await store.stillImage(for: wp, at: time, pointSize: size, scale: scale,
-                                                   blackAndWhite: blackAndWhite),
+                                                   color: color),
                   matched[key] == signature else { return }
             try? NSWorkspace.shared.setDesktopImageURL(url, for: screen, options: [
                 .imageScaling: NSImageScaling.scaleProportionallyUpOrDown.rawValue,
@@ -191,7 +191,7 @@ final class DesktopWindow: NSWindow {
     private let sceneState = SceneState()
     private var playing = false
     private var speed: Float = 1
-    private var blackAndWhite = false
+    private var colorPercent = 100
 
     init(screen: NSScreen, wallpaper: Wallpaper, videoURL: URL?) {
         self.wallpaper = wallpaper
@@ -229,7 +229,7 @@ final class DesktopWindow: NSWindow {
     func configure(settings: AppSettings, audible: Bool) {
         speed = Float(settings.speed)
         sceneState.speed = settings.speed
-        setBlackAndWhite(settings.desktopBlackAndWhite)
+        setColor(settings.desktopColor)
         guard let player else { return }
         playerView?.playerLayer.videoGravity = settings.fillMode.gravity
         player.volume = Float(settings.volume)
@@ -237,15 +237,15 @@ final class DesktopWindow: NSWindow {
         if playing && player.rate != speed { player.rate = speed }
     }
 
-    /// Shows the wallpaper (video or scene) in black and white with a Core Image filter on its layer.
-    private func setBlackAndWhite(_ on: Bool) {
-        guard on != blackAndWhite, let view = contentView else { return }
-        blackAndWhite = on
+    /// Sets how much color the wallpaper (video or scene) shows, with a Core Image filter on its layer.
+    /// 0 = black and white, 1 = normal (no filter), above 1 = extra vivid.
+    private func setColor(_ amount: Double) {
+        let percent = MediaTools.colorPercent(amount)
+        guard percent != colorPercent, let view = contentView else { return }
+        colorPercent = percent
         view.wantsLayer = true
         view.layerUsesCoreImageFilters = true
-        if on, let filter = CIFilter(name: "CIColorControls") {
-            filter.setDefaults()
-            filter.setValue(0.0, forKey: kCIInputSaturationKey)
+        if percent != 100, let filter = MediaTools.colorFilter(amount: Double(percent) / 100) {
             view.layer?.filters = [filter]
         } else {
             view.layer?.filters = nil

@@ -304,7 +304,7 @@ struct LockScreenSettings: View {
             }
             Toggle("Use the live wallpaper's first frame when no frame is chosen",
                    isOn: $store.settings.matchSystemWallpaper)
-            Toggle("Black and white", isOn: $store.settings.lockScreenBlackAndWhite)
+            ColorAmountSlider(title: "Color", amount: $store.settings.lockScreenColor)
         } header: {
             Text("Lock Screen")
         } footer: {

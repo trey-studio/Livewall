@@ -70,12 +70,18 @@ struct AppSettings: Codable, Equatable {
     var lowBatteryLevel = 20
     var pauseWhenCovered = true
     var matchSystemWallpaper = true
-    var desktopBlackAndWhite = false
-    var lockScreenBlackAndWhite = false
+    /// How much color to show: 0 = black and white, 1 = normal, up to 1.5 = extra vivid.
+    var desktopColor = 1.0
+    var lockScreenColor = 1.0
     var rotateMinutes = 0
     var rotateFavoritesOnly = true
 
+    static let colorRange = 0.0...1.5
+
     init() {}
+
+    /// Keys from versions that had on/off black-and-white switches instead of color amounts.
+    private enum LegacyKeys: String, CodingKey { case desktopBlackAndWhite, lockScreenBlackAndWhite }
 
     // Tolerates missing keys so older saved settings keep loading.
     init(from decoder: Decoder) throws {
@@ -90,8 +96,11 @@ struct AppSettings: Codable, Equatable {
         lowBatteryLevel = try c.decodeIfPresent(Int.self, forKey: .lowBatteryLevel) ?? d.lowBatteryLevel
         pauseWhenCovered = try c.decodeIfPresent(Bool.self, forKey: .pauseWhenCovered) ?? d.pauseWhenCovered
         matchSystemWallpaper = try c.decodeIfPresent(Bool.self, forKey: .matchSystemWallpaper) ?? d.matchSystemWallpaper
-        desktopBlackAndWhite = try c.decodeIfPresent(Bool.self, forKey: .desktopBlackAndWhite) ?? d.desktopBlackAndWhite
-        lockScreenBlackAndWhite = try c.decodeIfPresent(Bool.self, forKey: .lockScreenBlackAndWhite) ?? d.lockScreenBlackAndWhite
+        let legacy = try decoder.container(keyedBy: LegacyKeys.self)
+        let oldDesktopBW = try legacy.decodeIfPresent(Bool.self, forKey: .desktopBlackAndWhite) ?? false
+        let oldLockBW = try legacy.decodeIfPresent(Bool.self, forKey: .lockScreenBlackAndWhite) ?? false
+        desktopColor = try c.decodeIfPresent(Double.self, forKey: .desktopColor) ?? (oldDesktopBW ? 0 : d.desktopColor)
+        lockScreenColor = try c.decodeIfPresent(Double.self, forKey: .lockScreenColor) ?? (oldLockBW ? 0 : d.lockScreenColor)
         rotateMinutes = try c.decodeIfPresent(Int.self, forKey: .rotateMinutes) ?? d.rotateMinutes
         rotateFavoritesOnly = try c.decodeIfPresent(Bool.self, forKey: .rotateFavoritesOnly) ?? d.rotateFavoritesOnly
     }
@@ -309,10 +318,11 @@ final class Store: ObservableObject {
     /// A still image of the wallpaper at `time` seconds, sized for a screen, saved as PNG
     /// for use as the macOS desktop picture (which macOS also shows on the lock screen).
     func stillImage(for wp: Wallpaper, at time: Double = 0, pointSize: CGSize, scale: CGFloat,
-                    blackAndWhite: Bool = false) async -> URL? {
+                    color: Double = 1) async -> URL? {
         let px = CGSize(width: pointSize.width * scale, height: pointSize.height * scale)
         let ms = Int((time * 1000).rounded())
-        let suffix = blackAndWhite ? "-bw" : ""
+        let percent = MediaTools.colorPercent(color)
+        let suffix = percent == 100 ? "" : "-c\(percent)"
         let url = framesDir.appendingPathComponent("\(wp.id.uuidString)-t\(ms)-\(Int(px.width))x\(Int(px.height))\(suffix).png")
         if FileManager.default.fileExists(atPath: url.path) { return url }
         var image: CGImage?
@@ -325,7 +335,9 @@ final class Store: ObservableObject {
             renderer.scale = scale
             image = renderer.cgImage
         }
-        if blackAndWhite, let color = image { image = MediaTools.grayscale(color) }
+        if percent != 100, let original = image {
+            image = MediaTools.adjustingColor(original, amount: Double(percent) / 100)
+        }
         guard let image, MediaTools.writePNG(image, to: url) else { return nil }
         return url
     }
@@ -339,11 +351,24 @@ final class Store: ObservableObject {
 // MARK: - Media helpers
 
 enum MediaTools {
-    /// A black-and-white copy of `image` (saturation removed).
-    static func grayscale(_ image: CGImage) -> CGImage? {
+    /// A color amount as a whole percentage (0 = black and white, 100 = normal), clamped to the allowed range.
+    static func colorPercent(_ amount: Double) -> Int {
+        let clamped = min(max(amount, AppSettings.colorRange.lowerBound), AppSettings.colorRange.upperBound)
+        return Int((clamped * 100).rounded())
+    }
+
+    /// A Core Image filter that sets how much color an image shows.
+    static func colorFilter(amount: Double) -> CIFilter? {
         let filter = CIFilter(name: "CIColorControls")
+        filter?.setDefaults()
+        filter?.setValue(amount, forKey: kCIInputSaturationKey)
+        return filter
+    }
+
+    /// A copy of `image` with its color turned down (or up): 0 = black and white, 1 = unchanged.
+    static func adjustingColor(_ image: CGImage, amount: Double) -> CGImage? {
+        let filter = colorFilter(amount: amount)
         filter?.setValue(CIImage(cgImage: image), forKey: kCIInputImageKey)
-        filter?.setValue(0.0, forKey: kCIInputSaturationKey)
         guard let output = filter?.outputImage else { return nil }
         return CIContext().createCGImage(output, from: output.extent)
     }

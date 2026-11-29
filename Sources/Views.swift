@@ -619,12 +619,12 @@ struct SettingsView: View {
             }
 
             Section {
-                Toggle("Desktop wallpaper", isOn: $store.settings.desktopBlackAndWhite)
-                Toggle("Lock screen picture", isOn: $store.settings.lockScreenBlackAndWhite)
+                ColorAmountSlider(title: "Desktop wallpaper", amount: $store.settings.desktopColor)
+                ColorAmountSlider(title: "Lock screen picture", amount: $store.settings.lockScreenColor)
             } header: {
-                Text("Black and White")
+                Text("Color")
             } footer: {
-                Text("Shows the live wallpaper, or the lock screen frame, without color.")
+                Text("0% is black and white, 100% is the wallpaper's normal color, and above 100% makes colors more vivid.")
                     .foregroundStyle(.secondary)
             }
 
@@ -674,6 +674,34 @@ struct SettingsView: View {
         .navigationTitle("Settings")
         .sheet(item: $lockEditing) { wp in
             LockFramePicker(wallpaper: wp).environmentObject(store)
+        }
+    }
+}
+
+/// A slider for how much color a wallpaper shows, from black and white (0%) to extra vivid (150%).
+struct ColorAmountSlider: View {
+    let title: String
+    @Binding var amount: Double
+
+    var body: some View {
+        LabeledContent {
+            HStack(spacing: 10) {
+                Slider(value: $amount, in: AppSettings.colorRange, step: 0.05) {
+                    Text(title)
+                } minimumValueLabel: {
+                    Image(systemName: "circle.lefthalf.filled").help("Black and white")
+                } maximumValueLabel: {
+                    Image(systemName: "paintpalette.fill").help("Extra vivid")
+                }
+                .labelsHidden()
+                Text("\(MediaTools.colorPercent(amount))%")
+                    .monospacedDigit()
+                    .frame(width: 44, alignment: .trailing)
+                Button("Reset") { amount = 1 }
+                    .disabled(MediaTools.colorPercent(amount) == 100)
+            }
+        } label: {
+            Text(title)
         }
     }
 }
