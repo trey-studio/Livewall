@@ -70,6 +70,7 @@ struct AppSettings: Codable, Equatable {
     var lowBatteryLevel = 20
     var pauseWhenCovered = true
     var matchSystemWallpaper = true
+    var desktopBlackAndWhite = false
     var lockScreenBlackAndWhite = false
     var rotateMinutes = 0
     var rotateFavoritesOnly = true
@@ -89,6 +90,7 @@ struct AppSettings: Codable, Equatable {
         lowBatteryLevel = try c.decodeIfPresent(Int.self, forKey: .lowBatteryLevel) ?? d.lowBatteryLevel
         pauseWhenCovered = try c.decodeIfPresent(Bool.self, forKey: .pauseWhenCovered) ?? d.pauseWhenCovered
         matchSystemWallpaper = try c.decodeIfPresent(Bool.self, forKey: .matchSystemWallpaper) ?? d.matchSystemWallpaper
+        desktopBlackAndWhite = try c.decodeIfPresent(Bool.self, forKey: .desktopBlackAndWhite) ?? d.desktopBlackAndWhite
         lockScreenBlackAndWhite = try c.decodeIfPresent(Bool.self, forKey: .lockScreenBlackAndWhite) ?? d.lockScreenBlackAndWhite
         rotateMinutes = try c.decodeIfPresent(Int.self, forKey: .rotateMinutes) ?? d.rotateMinutes
         rotateFavoritesOnly = try c.decodeIfPresent(Bool.self, forKey: .rotateFavoritesOnly) ?? d.rotateFavoritesOnly

@@ -618,6 +618,16 @@ struct SettingsView: View {
                 }
             }
 
+            Section {
+                Toggle("Desktop wallpaper", isOn: $store.settings.desktopBlackAndWhite)
+                Toggle("Lock screen picture", isOn: $store.settings.lockScreenBlackAndWhite)
+            } header: {
+                Text("Black and White")
+            } footer: {
+                Text("Shows the live wallpaper, or the lock screen frame, without color.")
+                    .foregroundStyle(.secondary)
+            }
+
             Section("Auto-change") {
                 Picker("Change wallpaper", selection: $store.settings.rotateMinutes) {
                     ForEach(intervals, id: \.0) { Text($0.1).tag($0.0) }

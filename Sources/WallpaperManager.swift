@@ -1,5 +1,6 @@
 import AppKit
 import AVFoundation
+import CoreImage
 import IOKit.ps
 import SwiftUI
 
@@ -190,6 +191,7 @@ final class DesktopWindow: NSWindow {
     private let sceneState = SceneState()
     private var playing = false
     private var speed: Float = 1
+    private var blackAndWhite = false
 
     init(screen: NSScreen, wallpaper: Wallpaper, videoURL: URL?) {
         self.wallpaper = wallpaper
@@ -227,11 +229,27 @@ final class DesktopWindow: NSWindow {
     func configure(settings: AppSettings, audible: Bool) {
         speed = Float(settings.speed)
         sceneState.speed = settings.speed
+        setBlackAndWhite(settings.desktopBlackAndWhite)
         guard let player else { return }
         playerView?.playerLayer.videoGravity = settings.fillMode.gravity
         player.volume = Float(settings.volume)
         player.isMuted = !(settings.soundOn && audible)
         if playing && player.rate != speed { player.rate = speed }
+    }
+
+    /// Shows the wallpaper (video or scene) in black and white with a Core Image filter on its layer.
+    private func setBlackAndWhite(_ on: Bool) {
+        guard on != blackAndWhite, let view = contentView else { return }
+        blackAndWhite = on
+        view.wantsLayer = true
+        view.layerUsesCoreImageFilters = true
+        if on, let filter = CIFilter(name: "CIColorControls") {
+            filter.setDefaults()
+            filter.setValue(0.0, forKey: kCIInputSaturationKey)
+            view.layer?.filters = [filter]
+        } else {
+            view.layer?.filters = nil
+        }
     }
 
     func setPlaying(_ play: Bool) {

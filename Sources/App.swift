@@ -138,6 +138,10 @@ struct StatusMenu: View {
         Button("Next Wallpaper") { store.nextWallpaper() }
             .keyboardShortcut("n")
         Toggle("Sound", isOn: $store.settings.soundOn)
+        Menu("Black and White") {
+            Toggle("Desktop Wallpaper", isOn: $store.settings.desktopBlackAndWhite)
+            Toggle("Lock Screen", isOn: $store.settings.lockScreenBlackAndWhite)
+        }
         Menu("Quick Switch") {
             ForEach(quickPicks) { wp in
                 Button(wp.title) { store.apply(wp, to: Store.allDisplays) }
