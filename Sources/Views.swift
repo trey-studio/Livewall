@@ -41,12 +41,11 @@ struct LibraryView: View {
             }
         }
         .onAppear {
-            NSApp.setActivationPolicy(.regular)
+            // Livewall stays a menu bar app (no Dock icon), even while this window is open.
             NSApp.activate()
             store.hasLaunchedBefore = true
             consumePageRequest()
         }
-        .onDisappear { NSApp.setActivationPolicy(.accessory) }
         .onChange(of: store.requestedPage) { consumePageRequest() }
         .onChange(of: store.categories) {
             if case .category(let c) = selection, !store.categories.contains(c) { selection = .all }
