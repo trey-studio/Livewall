@@ -1,5 +1,6 @@
 import AppKit
 import AVFoundation
+import CoreImage
 import SwiftUI
 
 // MARK: - Model
@@ -69,6 +70,7 @@ struct AppSettings: Codable, Equatable {
     var lowBatteryLevel = 20
     var pauseWhenCovered = true
     var matchSystemWallpaper = true
+    var lockScreenBlackAndWhite = false
     var rotateMinutes = 0
     var rotateFavoritesOnly = true
 
@@ -87,6 +89,7 @@ struct AppSettings: Codable, Equatable {
         lowBatteryLevel = try c.decodeIfPresent(Int.self, forKey: .lowBatteryLevel) ?? d.lowBatteryLevel
         pauseWhenCovered = try c.decodeIfPresent(Bool.self, forKey: .pauseWhenCovered) ?? d.pauseWhenCovered
         matchSystemWallpaper = try c.decodeIfPresent(Bool.self, forKey: .matchSystemWallpaper) ?? d.matchSystemWallpaper
+        lockScreenBlackAndWhite = try c.decodeIfPresent(Bool.self, forKey: .lockScreenBlackAndWhite) ?? d.lockScreenBlackAndWhite
         rotateMinutes = try c.decodeIfPresent(Int.self, forKey: .rotateMinutes) ?? d.rotateMinutes
         rotateFavoritesOnly = try c.decodeIfPresent(Bool.self, forKey: .rotateFavoritesOnly) ?? d.rotateFavoritesOnly
     }
@@ -303,10 +306,12 @@ final class Store: ObservableObject {
 
     /// A still image of the wallpaper at `time` seconds, sized for a screen, saved as PNG
     /// for use as the macOS desktop picture (which macOS also shows on the lock screen).
-    func stillImage(for wp: Wallpaper, at time: Double = 0, pointSize: CGSize, scale: CGFloat) async -> URL? {
+    func stillImage(for wp: Wallpaper, at time: Double = 0, pointSize: CGSize, scale: CGFloat,
+                    blackAndWhite: Bool = false) async -> URL? {
         let px = CGSize(width: pointSize.width * scale, height: pointSize.height * scale)
         let ms = Int((time * 1000).rounded())
-        let url = framesDir.appendingPathComponent("\(wp.id.uuidString)-t\(ms)-\(Int(px.width))x\(Int(px.height)).png")
+        let suffix = blackAndWhite ? "-bw" : ""
+        let url = framesDir.appendingPathComponent("\(wp.id.uuidString)-t\(ms)-\(Int(px.width))x\(Int(px.height))\(suffix).png")
         if FileManager.default.fileExists(atPath: url.path) { return url }
         var image: CGImage?
         switch wp.source {
@@ -318,6 +323,7 @@ final class Store: ObservableObject {
             renderer.scale = scale
             image = renderer.cgImage
         }
+        if blackAndWhite, let color = image { image = MediaTools.grayscale(color) }
         guard let image, MediaTools.writePNG(image, to: url) else { return nil }
         return url
     }
@@ -331,6 +337,15 @@ final class Store: ObservableObject {
 // MARK: - Media helpers
 
 enum MediaTools {
+    /// A black-and-white copy of `image` (saturation removed).
+    static func grayscale(_ image: CGImage) -> CGImage? {
+        let filter = CIFilter(name: "CIColorControls")
+        filter?.setValue(CIImage(cgImage: image), forKey: kCIInputImageKey)
+        filter?.setValue(0.0, forKey: kCIInputSaturationKey)
+        guard let output = filter?.outputImage else { return nil }
+        return CIContext().createCGImage(output, from: output.extent)
+    }
+
     static func frame(url: URL, maxSize: CGSize, at seconds: Double, exact: Bool = false) async -> CGImage? {
         let gen = AVAssetImageGenerator(asset: AVURLAsset(url: url))
         gen.appliesPreferredTrackTransform = true

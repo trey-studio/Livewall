@@ -147,7 +147,8 @@ final class WallpaperManager {
             restoreOriginal(for: screen)
             return
         }
-        let signature = "\(wp.id.uuidString)@\(time)"
+        let blackAndWhite = store.settings.lockScreenBlackAndWhite
+        let signature = "\(wp.id.uuidString)@\(time)\(blackAndWhite ? "-bw" : "")"
         guard matched[key] != signature else { return }
         matched[key] = signature
 
@@ -159,7 +160,8 @@ final class WallpaperManager {
         let size = screen.frame.size
         let scale = screen.backingScaleFactor
         Task { @MainActor in
-            guard let url = await store.stillImage(for: wp, at: time, pointSize: size, scale: scale),
+            guard let url = await store.stillImage(for: wp, at: time, pointSize: size, scale: scale,
+                                                   blackAndWhite: blackAndWhite),
                   matched[key] == signature else { return }
             try? NSWorkspace.shared.setDesktopImageURL(url, for: screen, options: [
                 .imageScaling: NSImageScaling.scaleProportionallyUpOrDown.rawValue,
