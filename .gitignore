@@ -4,3 +4,6 @@ build.log
 
 # macOS
 .DS_Store
+
+# Packaged disk images (run ./package.sh to make them)
+dist/

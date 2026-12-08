@@ -10,10 +10,14 @@ mkdir -p "$STAGE/Contents/MacOS" "$STAGE/Contents/Resources"
 
 # Newest SDK first. The standalone Command Line Tools for some SDKs are missing
 # SwiftUI's macro plugin, so fall back to an older SDK when that happens.
-SDK_DIR="$(dirname "$(xcrun --show-sdk-path)")"
+# Xcode ships the numbered SDKs as symlinks to MacOSX.sdk, so don't filter on -type d.
+# The default SDK goes last as a final fallback.
+SDK_PATH="$(xcrun --show-sdk-path)"
+SDK_DIR="$(dirname "$SDK_PATH")"
 LOG="$(dirname "$STAGE")/build.log"
+: > "$LOG"
 built=0
-for sdk in $(find "$SDK_DIR" -maxdepth 1 -name 'MacOSX[0-9]*.sdk' -type d | sort -r); do
+for sdk in $(find "$SDK_DIR" -maxdepth 1 -name 'MacOSX[0-9]*.sdk' | sort -rV) "$SDK_PATH"; do
   if swiftc -sdk "$sdk" -O -swift-version 5 -parse-as-library -target arm64-apple-macos15.0 \
        Sources/*.swift -o "$STAGE/Contents/MacOS/Livewall" 2> "$LOG"; then
     echo "Compiled with $(basename "$sdk")"

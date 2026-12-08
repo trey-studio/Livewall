@@ -14,12 +14,19 @@ A live wallpaper app for macOS. Play your own videos or built-in animated scenes
 - **Playback options:** sound and volume, speed, and fill / fit / stretch scaling.
 - **Menu bar controls:** pause, next wallpaper, sound, quick switch, launch at login.
 
-## Requirements
+## Download
 
-- macOS 15 or later on an Apple silicon Mac
-- Xcode or the Command Line Tools (`xcode-select --install`)
+1. Get **Livewall-x.y.dmg** from the [latest release](https://github.com/trey-studio/Livewall/releases/latest).
+2. Open it and drag Livewall into Applications.
+3. Open Livewall. It isn't notarized by Apple, so the first time macOS blocks it. Go to **System Settings → Privacy & Security**, scroll down, and click **Open Anyway**. After that it opens normally.
 
-## Build and run
+Livewall lives in the menu bar, not the Dock.
+
+Needs macOS 15 or later on an Apple silicon Mac.
+
+## Build from source
+
+You need Xcode or the Command Line Tools (`xcode-select --install`).
 
 ```bash
 bash build.sh
@@ -29,6 +36,19 @@ open Livewall.app
 `build.sh` compiles the app with `swiftc` (no Xcode project needed), signs it for local use, and puts `Livewall.app` in this folder. Drag it to Applications to keep it.
 
 If the newest macOS SDK can't build SwiftUI apps with the standalone Command Line Tools, the script falls back to an older SDK automatically.
+
+To make the disk image that goes on GitHub, run `bash package.sh`. It builds the app and writes `dist/Livewall-<version>.dmg`.
+
+## Releasing
+
+Push a version tag and GitHub Actions builds the disk image and publishes a release with it attached:
+
+```bash
+git tag v1.0
+git push origin v1.0
+```
+
+The version shown in the app comes from the tag. You can also run the **Release** workflow by hand from the Actions tab to get a test build without publishing anything.
 
 ## How it works
 
@@ -48,3 +68,6 @@ If the newest macOS SDK can't build SwiftUI apps with the standalone Command Lin
 | `Sources/LockScreen.swift` | Lock screen frame picker |
 | `tools/make_icon.swift` | Draws the app icon |
 | `Resources/` | `Info.plist` and the app icon |
+| `build.sh` | Builds `Livewall.app` |
+| `package.sh` | Builds the app and wraps it in a `.dmg` |
+| `.github/workflows/release.yml` | Builds and publishes releases on GitHub |
